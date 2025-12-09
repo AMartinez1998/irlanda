@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Tabla de Amortización Editable</title>
+
+<style>
+    :root {
+        --bg: #f4f7f9;
+        --card: #ffffff;
+        --border: #d9e2ec;
+        --text: #334e68;
+        --text-light: #627d98;
+        --primary: #84a9c0;
+        --primary-light: #c9dce8;
+        --highlight: #fdf6e3;
+    }
+
+    body {
+        font-family: 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        padding: 40px;
+        margin: 0;
+    }
+
+    h2, h3 {
+        text-align: center;
+        font-weight: 500;
+        color: var(--text);
+    }
+
+    label {
+        display: block;
+        margin: 10px 0 5px;
+        color: var(--text-light);
+    }
+
+    input {
+        width: 250px;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card);
+        color: var(--text);
+        font-size: 15px;
+        transition: 0.2s;
+    }
+
+    input:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 4px var(--primary-light);
+    }
+
+    button {
+        margin: 20px 10px 10px 0;
+        padding: 10px 18px;
+        font-size: 15px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        background: var(--primary);
+        color: white;
+        transition: 0.3s;
+        box-shadow: 0 2px 6px rgba(132, 169, 192, 0.3);
+    }
+
+    button:hover {
+        background: var(--text);
+    }
+
+    #resultado {
+        margin-top: 30px;
+        padding: 20px;
+        background: var(--card);
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    th {
+        background: var(--primary-light);
+        padding: 12px;
+        color: var(--text);
+        font-weight: 600;
+        border: 1px solid var(--border);
+    }
+
+    td {
+        padding: 10px;
+        background: white;
+        border: 1px solid var(--border);
+        color: var(--text);
+    }
+
+    td[contenteditable="true"] {
+        background: var(--highlight);
+    }
+
+    tr:nth-child(even) td {
+        background: #f9fbfc;
+    }
+</style>
+
+</head>
+<body>
+
+<h2>Tabla de Amortización Editable</h2>
+
+<label>Importe del préstamo (€): </label>
+<input type="number" id="importe" min="1"><br>
+
+<label>Interés anual (%): </label>
+<input type="number" id="interes" step="0.01" min="0"><br>
+
+<label>Años: </label>
+<input type="number" id="anios" min="1"><br>
+
+<button onclick="generarTabla()">Generar tabla</button>
+<button onclick="ajustarTabla()">Ajustar tabla</button>
+
+<div id="resultado"></div>
+
+
+
+
+<script>
+let datosTabla = [];
+
+function generarTabla() {
+    const importe = parseFloat(document.getElementById("importe").value);
+    const interesA = parseFloat(document.getElementById("interes").value) / 100;
+    const anios = parseInt(document.getElementById("anios").value);
+
+    if (!importe || !interesA || !anios) {
+        alert("Introduce todos los datos");
+        return;
+    }
+
+    const meses = anios * 12;
+    const i = interesA / 12;
+
+    let cuota = importe * (i / (1 - Math.pow(1 + i, -meses)));
+
+    datosTabla = [];
+    let saldo = importe;
+
+    for (let mes = 1; mes <= meses; mes++) {
+        let interes = saldo * i;
+        let amort = cuota - interes;
+        saldo -= amort;
+
+        datosTabla.push({
+            mes,
+            cuota,
+            interes,
+            amort,
+            saldo: Math.max(saldo, 0)
+        });
+    }
+
+    dibujarTabla();
+}
+
+function dibujarTabla() {
+    let html = `
+        <h3>Tabla (cuotas editables, luego pulsa “Ajustar tabla”)</h3>
+        <table>
+            <tr>
+                <th>Mes</th>
+                <th>Cuota</th>
+                <th>Interés</th>
+                <th>Amortización</th>
+                <th>Saldo pendiente</th>
+            </tr>
+    `;
+
+    datosTabla.forEach((fila, index) => {
+        html += `
+            <tr>
+                <td>${fila.mes}</td>
+                <td contenteditable="true" id="cuota_${index}">${fila.cuota.toFixed(2)}</td>
+                <td>${fila.interes.toFixed(2)}</td>
+                <td>${fila.amort.toFixed(2)}</td>
+                <td>${fila.saldo.toFixed(2)}</td>
+            </tr>
+        `;
+    });
+
+    html += "</table>";
+    document.getElementById("resultado").innerHTML = html;
+}
+
+function ajustarTabla() {
+    const interesA = parseFloat(document.getElementById("interes").value) / 100;
+    const i = interesA / 12;
+
+    let saldo = parseFloat(document.getElementById("importe").value);
+
+    for (let j = 0; j < datosTabla.length; j++) {
+        let nuevaCuota = parseFloat(document.getElementById(`cuota_${j}`).textContent);
+
+        if (isNaN(nuevaCuota) || nuevaCuota <= 0) {
+            alert("Cuota inválida en el mes " + (j + 1));
+            return;
+        }
+
+        let interes = saldo * i;
+        let amort = nuevaCuota - interes;
+        saldo -= amort;
+
+        datosTabla[j].cuota = nuevaCuota;
+        datosTabla[j].interes = interes;
+        datosTabla[j].amort = amort;
+        datosTabla[j].saldo = Math.max(saldo, 0);
+    }
+
+    dibujarTabla();
+}
+</script>
+
+</body>
+</html>
